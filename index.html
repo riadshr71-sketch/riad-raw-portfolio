@@ -264,6 +264,20 @@
   .video-thumb video{ width:100%; height:100%; object-fit:cover; display:block; }
   .video-thumb iframe{ width:100%; height:100%; border:none; }
   .video-caption{ margin-top:16px; font-family:'Anton'; font-size:1.4rem; color:var(--gold-light); }
+  .frame-play{
+    position:absolute; top:50%; left:50%; z-index:2; transform:translate(-50%,-50%);
+    width:64px; height:64px; border-radius:50%;
+    background:rgba(10,8,6,0.55); border:1px solid var(--gold); backdrop-filter:blur(2px);
+    display:flex; align-items:center; justify-content:center; transition:transform 0.3s ease, background 0.3s ease;
+  }
+  .frame-play::before{
+    content:''; margin-left:5px;
+    border-style:solid; border-width:11px 0 11px 18px; border-color:transparent transparent transparent var(--gold-light);
+  }
+  .frame:hover .frame-play{ transform:translate(-50%,-50%) scale(1.1); background:rgba(201,150,47,0.35); }
+  .lb-video{ max-width:86vw; max-height:80vh; display:none; background:#000; }
+  .lightbox.is-video .lb-img{ display:none; }
+  .lightbox.is-video .lb-video{ display:block; }
 
   /* ---------- LIGHTBOX ---------- */
   .lightbox{
@@ -430,6 +444,7 @@
   </div>
   <button class="lb-nav lb-prev" id="lb-prev" aria-label="Previous">‹</button>
   <img id="lb-img" class="lb-img" src="" alt="">
+  <video id="lb-video" class="lb-video" controls playsinline preload="metadata"></video>
   <button class="lb-nav lb-next" id="lb-next" aria-label="Next">›</button>
 </div>
 
@@ -484,7 +499,15 @@
   const filtersBar = document.getElementById('filters');
   const emptyMsg = document.getElementById('empty-msg');
 
-  const CATEGORY_LABELS = { football: 'Football', futsal: 'Futsal', voyage: 'Travel', graphisme: 'Design', wedding: 'Weddings', events: 'Events', sport: 'Sport', portrait: 'Portrait' };
+  const CATEGORY_LABELS = { football: 'Football', futsal: 'Futsal', collaborations: 'Brand Collabs', voyage: 'Travel', graphisme: 'Design', wedding: 'Weddings', events: 'Events', sport: 'Sport', portrait: 'Portrait' };
+
+  // un album = soit des photos, soit des videos
+  const albumItems = (album) => album.videos && album.videos.length ? album.videos : album.photos;
+  const isVideoAlbum = (album) => !!(album.videos && album.videos.length);
+  function countLabel(album) {
+    if (isVideoAlbum(album)) { const n = album.videos.length; return `${n} video${n > 1 ? 's' : ''}`; }
+    const n = album.photos.length; return `${n} photo${n > 1 ? 's' : ''}`;
+  }
 
   function renderGallery() {
     if (gallery.length === 0) return; // laisse le message "vide" affiché
@@ -521,10 +544,15 @@
         <div class="frame-img">
           <img src="${album.cover}" alt="${album.title}" loading="lazy">
           <div class="frame-cat">${CATEGORY_LABELS[album.category] || album.category}</div>
-          <div class="frame-count">${album.photos.length} photo${album.photos.length > 1 ? 's' : ''}</div>
+          <div class="frame-count">${countLabel(album)}</div>
+          ${isVideoAlbum(album) ? '<div class="frame-play"></div>' : ''}
           <div class="frame-title">${album.title}</div>
         </div>`;
-      frame.addEventListener('click', () => openAlbumView(i));
+      if (isVideoAlbum(album)) frame.dataset.video = '1';
+      frame.addEventListener('click', () => {
+        if (isVideoAlbum(album) && album.videos.length === 1) openLightbox(i, 0);
+        else openAlbumView(i);
+      });
       grid.appendChild(frame);
     });
 
@@ -546,7 +574,10 @@
       cursorLabel.textContent = "View album";
       document.body.appendChild(cursorLabel);
       document.querySelectorAll('.frame').forEach(frame => {
-        frame.addEventListener('mouseenter', () => cursorLabel.classList.add('visible'));
+        frame.addEventListener('mouseenter', () => {
+          cursorLabel.textContent = frame.dataset.video ? 'Play video' : 'View album';
+          cursorLabel.classList.add('visible');
+        });
         frame.addEventListener('mouseleave', () => cursorLabel.classList.remove('visible'));
       });
       document.addEventListener('mousemove', (e) => {
@@ -592,8 +623,10 @@
     const album = gallery[albumIndex];
     albumViewTitle.textContent = album.title;
     albumViewGrid.innerHTML = '';
-    album.photos.forEach((photo, photoIndex) => {
-      const thumbSrc = (album.thumbs && album.thumbs[photoIndex]) || photo;
+    albumItems(album).forEach((photo, photoIndex) => {
+      const thumbSrc = isVideoAlbum(album)
+        ? (photo.posterThumb || photo.poster)
+        : ((album.thumbs && album.thumbs[photoIndex]) || photo);
       const item = document.createElement('div');
       item.className = 'album-view-item';
       item.innerHTML = `<img src="${thumbSrc}" alt="${album.title} ${photoIndex + 1}" loading="lazy">`;
@@ -627,21 +660,46 @@
     updateLightbox();
     lb.classList.add('open');
   }
+  const lbVideo = document.getElementById('lb-video');
+  const lbPrev = document.getElementById('lb-prev');
+  const lbNext = document.getElementById('lb-next');
+
   function updateLightbox() {
     const album = gallery[currentAlbum];
-    lbImg.src = album.photos[currentPhoto];
+    const items = albumItems(album);
+    lbVideo.pause();
+    if (isVideoAlbum(album)) {
+      const v = items[currentPhoto];
+      lb.classList.add('is-video');
+      lbImg.removeAttribute('src');
+      lbVideo.poster = v.poster || '';
+      lbVideo.src = v.src;
+      lbVideo.play().catch(() => {});
+    } else {
+      lb.classList.remove('is-video');
+      lbVideo.removeAttribute('src'); lbVideo.load();
+      lbImg.src = items[currentPhoto];
+    }
     lbTitle.textContent = album.title;
-    lbCount.textContent = `${currentPhoto + 1} / ${album.photos.length}`;
+    lbCount.textContent = items.length > 1 ? `${currentPhoto + 1} / ${items.length}` : '';
+    const multi = items.length > 1;
+    lbPrev.style.display = multi ? '' : 'none';
+    lbNext.style.display = multi ? '' : 'none';
   }
-  function closeLightbox(){ lb.classList.remove('open'); }
+  function closeLightbox(){
+    lb.classList.remove('open');
+    lbVideo.pause();
+  }
   function nextPhoto(){
-    const album = gallery[currentAlbum];
-    currentPhoto = (currentPhoto + 1) % album.photos.length;
+    const items = albumItems(gallery[currentAlbum]);
+    if (items.length < 2) return;
+    currentPhoto = (currentPhoto + 1) % items.length;
     updateLightbox();
   }
   function prevPhoto(){
-    const album = gallery[currentAlbum];
-    currentPhoto = (currentPhoto - 1 + album.photos.length) % album.photos.length;
+    const items = albumItems(gallery[currentAlbum]);
+    if (items.length < 2) return;
+    currentPhoto = (currentPhoto - 1 + items.length) % items.length;
     updateLightbox();
   }
 
