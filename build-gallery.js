@@ -24,6 +24,8 @@ const FULL_WIDTH = 1600;
 const FULL_QUALITY = 78;
 const THUMB_WIDTH = 700;
 const THUMB_QUALITY = 68;
+const MINI_WIDTH = 300;   // toutes petites versions pour la mosaique du haut de page
+const MINI_QUALITY = 60;
 
 function isImage(file) {
   return VALID_EXT.includes(path.extname(file).toLowerCase());
@@ -76,6 +78,7 @@ async function buildGallery() {
       const files = allFiles.filter(f => isImage(f) && !posterFiles.includes(f));
       const photos = [];  // qualite complete, pour le zoom plein ecran
       const thumbs = [];  // miniatures legeres, pour la grille et la vue album
+      const minis = [];   // toutes petites, pour la mosaique de fond
       const videos = [];  // { src, poster }
 
       for (const file of videoFiles) {
@@ -110,8 +113,11 @@ async function buildGallery() {
         try {
           await makeVersion(srcPath, fullAbs, FULL_WIDTH, FULL_QUALITY);
           await makeVersion(srcPath, thumbAbs, THUMB_WIDTH, THUMB_QUALITY);
+          const miniRel = path.join('optimized', 'mini', category, albumDir.name, outName);
+          await makeVersion(srcPath, path.join(__dirname, miniRel), MINI_WIDTH, MINI_QUALITY);
           photos.push(toWebPath(fullRel));
           thumbs.push(toWebPath(thumbRel));
+          minis.push(toWebPath(miniRel));
         } catch (err) {
           console.error(`Erreur compression ${srcPath}:`, err.message);
         }
@@ -124,7 +130,8 @@ async function buildGallery() {
           cover: videos[0].posterThumb || thumbs[0] || '',
           videos,
           photos,
-          thumbs
+          thumbs,
+          minis
         });
       } else if (photos.length > 0) {
         albums.push({
@@ -132,7 +139,8 @@ async function buildGallery() {
           title: albumTitle,
           cover: thumbs[0],
           photos,
-          thumbs
+          thumbs,
+          minis
         });
       }
     }
