@@ -68,7 +68,8 @@ async function buildGallery() {
       .filter(d => d.isDirectory());
 
     for (const albumDir of albumDirs) {
-      const albumTitle = albumDir.name;
+      // titre affiche : " - " devient un vrai tiret long, espaces en trop retires
+      const albumTitle = albumDir.name.replace(/ - /g, ' — ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\s{2,}/g, ' ').trim();
       const albumPath = path.join(categoryPath, albumDir.name);
 
       const allFiles = fs.readdirSync(albumPath).sort();
