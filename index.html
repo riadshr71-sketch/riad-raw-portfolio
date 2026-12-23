@@ -291,7 +291,6 @@
     content:''; margin-left:5px;
     border-style:solid; border-width:11px 0 11px 18px; border-color:transparent transparent transparent var(--gold-light);
   }
-  .frame[data-video] .frame-img img{ object-position:center 70%; }
   .frame:hover .frame-play{ transform:translate(-50%,-50%) scale(1.1); background:rgba(201,150,47,0.35); }
   .lb-video{ max-width:86vw; max-height:80vh; display:none; background:#000; }
   .lightbox.is-video .lb-img{ display:none; }
@@ -637,6 +636,8 @@
     { match: 'NOISY',                  span: (c) => ({ w: 1, h: 2 }), pos: 'center 30%' },
   ];
   function featuredFor(album) { return FEATURED.find(f => album.title.toUpperCase().includes(f.match)); }
+  // cadrage de la miniature pour certains albums (sans grande carte)
+  const COVER_POS = [ { match: 'RAYA', pos: 'center 70%' } ];
 
   function simulate(spans, cols) {
     const rows = [];
@@ -713,7 +714,7 @@
       const s = spans[k];
       f.style.gridColumn = `span ${Math.min(s.w, cols)}`;
       f.style.gridRow = `span ${s.h}`;
-      const feat = featuredFor(albums[k]);
+      const feat = featuredFor(albums[k]) || COVER_POS.find(c => albums[k].title.toUpperCase().includes(c.match));
       const img = f.querySelector('.frame-img img');
       if (img && feat && feat.pos) img.style.objectPosition = feat.pos;
     });
